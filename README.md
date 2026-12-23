@@ -1,5 +1,7 @@
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg"><img src="assets/banner-light.svg" width="100%" alt="Mary Zou. I test whether a finding survives. The line shows the growth of $1 in an industry momentum backtest from 1928 to 2026."></picture>
 
+**[LinkedIn](https://www.linkedin.com/in/maryzou222/)** · [Portfolio](https://github.com/maryz222/data-analytics-portfolio)
+
 ## Selected work
 
 <p align="center">
