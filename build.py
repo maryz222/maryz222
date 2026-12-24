@@ -219,24 +219,22 @@ def software(c):
 
 
 def funnel(c):
-    # Step-to-step rates from ecommerce-funnel/README.md, multiplied down the funnel.
-    steps = ["Viewed product", "Added to cart", "Began checkout", "Purchased"]
-    desk = [100, 18.53, 18.53 * .3583, 3.50]
-    mob = [100, 18.93, 18.93 * .3639, 3.77]
+    r = [x for x in rows("ecommerce-funnel/results/dashboard_data.csv") if x["week_start"] >= "2020-11-16"]
+    total = lambda who, k: sum(int(x[k]) for x in r if x["visitor"] == who)
     b = []
-    for col, name, x in ((c["a"], "Desktop", 190), (c["b"], "Mobile", 300)):
-        b.append(f'<rect x="{x}" y="174" width="14" height="14" rx="3" fill="{col}"/>' + text(x + 21, 187, name, 17, c["ink2"]))
-    for i, s in enumerate(steps):
-        y = 206 + i * 48
-        b.append(text(176, y + 23, s, 18, c["ink"], anchor="end"))
-        for j, (v, col) in enumerate(((desk[i], c["a"]), (mob[i], c["b"]))):
-            w = v / 100 * 310
-            b.append(f'<path class="grow" {delay(.2+i*.15)} d="M190 {y+j*17}h{w-3:.1f}q3 0 3 3v9q0 3 -3 3h{-(w-3):.1f}z" fill="{col}"/>')
-        lab = "100%" if i == 0 else f"{desk[i]:.1f}% / {mob[i]:.1f}%"
-        b.append(text(190 + desk[i] / 100 * 310 + 12, y + 23, lab, 18, c["ink"], 600))
-    return card(c, "Google Merchandise Store funnel", ["About 4 in 5 sessions that view", "a product never add it to the cart."],
-                "Share of product-view sessions reaching each step", "BigQuery · SQL · GA4 event data", b,
-                "Purchase funnel: about 19% of product-view sessions reach the cart and under 4% purchase, similar on desktop and mobile")
+    for i, (step, k) in enumerate((("Reached payment", "reached_payment"), ("Placed an order", "orders"))):
+        y = 196 + i * 100
+        b.append(text(30, y, step, 18, c["ink"], 600))
+        for j, (who, name, col) in enumerate((("new", "First-time", c["a"]), ("returning", "Returning", c["b"]))):
+            v = 100 * total(who, k) / total(who, "checkouts")
+            w = v / 100 * 340
+            b.append(text(130, y + 30 + j * 30, name, 18, c["ink2"], anchor="end"))
+            b.append(f'<path class="grow" {delay(.2 + i*.3 + j*.15)} d="M144 {y+13+j*30}h{w-4:.1f}q4 0 4 4v14q0 4 -4 4h{-(w-4):.1f}z" fill="{col}"/>')
+            b.append(text(144 + w + 12, y + 30 + j * 30, f"{v:.0f}%", 18, c["ink"], 600))
+    new, old = (100 * total(w, "reached_payment") / total(w, "checkouts") for w in ("new", "returning"))
+    return card(c, "Google Merchandise Store checkout", ["Half of first-time buyers quit", "before the payment step."],
+                "Share of started checkouts reaching each step", "BigQuery · SQL · A/B test plan", b,
+                f"{new:.0f}% of checkouts started by first-time visitors reach payment, against {old:.0f}% for returning visitors")
 
 
 if __name__ == "__main__":
