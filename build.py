@@ -121,6 +121,33 @@ def card(c, kicker, head, sub, tags, chart, title):
     return svg(CW, CH, title, b, pad=7)
 
 
+def forecast(c, wide):
+    """Held-out error of each forecast. Drawn wide for desktop and as a normal card for phones."""
+    err = {x["model"]: float(x["mape"]) for x in rows("electricity-forecast/results/scores.csv") if x["period"] == "test"}
+    days = next(int(x["days"]) for x in rows("electricity-forecast/results/significance.csv") if x["period"] == "test")
+    bars = [("Same hour last week", "last_week", c["mute"]), ("Linear model", "linear", c["mute"]),
+            ("My model", "boosted", c["a"]), ("Grid operator", "ercot_forecast", c["b"])]
+    left, top, step, full = (800, 52, 52, 310) if wide else (212, 186, 50, 290)
+    b = [line(left, top - 8, left, top + 3 * step + 38, c["axis"])]
+    for i, (name, key, color) in enumerate(bars):
+        y, w, hot = top + i * step, err[key] / err["last_week"] * full, i >= 2
+        b.append(text(left - 14, y + 21, name, 18, c["ink"] if hot else c["ink2"], 600 if hot else 400, "end"))
+        b.append(f'<path class="grow" {delay(.2 + i*.15)} d="M{left} {y}h{w-4:.1f}q4 0 4 4v22q0 4 -4 4h{-(w-4):.1f}z" fill="{color}"/>')
+        b.append(text(left + w + 12, y + 22, f"{err[key]:.1f}%", 20 if hot else 18, c["ink"] if hot else c["ink2"], 700 if hot else 400))
+    head = [f"My forecast missed by {err['boosted']:.1f}%.", f"The grid operator's missed by {err['ercot_forecast']:.1f}%."]
+    kicker, tags = "Texas electricity demand, one day ahead", "Python · LightGBM · new forecast every day"
+    sub = f"Average hourly error on {days:,} days kept out of the design"
+    title = "Average hourly error: " + ", ".join(f"{n.lower()} {err[k]:.1f}%" for n, k, _ in bars)
+    if not wide:
+        return card(c, kicker, head, sub, tags, b, title)
+    W, H = 1220, 272
+    b = [f'<rect x="1" y="1" width="{W-2}" height="{H-2}" rx="14" fill="{c["panel"]}" stroke="{c["grid"]}" stroke-width="1.5"/>',
+         text(30, 46, kicker, 19, c["ink2"], 500), text(30, 92, head[0], 29, c["ink"], 700, extra='letter-spacing="-.4"'),
+         text(30, 127, head[1], 29, c["ink"], 700, extra='letter-spacing="-.4"'), text(30, 164, sub, 18, c["ink2"]),
+         text(30, H - 26, tags, 18, c["ink2"])] + b
+    return svg(W, H, title, b, pad=7)
+
+
 def genai(c):
     r = {int(x["year"]): (float(x["coef"]), float(x["se"])) for x in rows("genai-firm-performance/results/event_study.csv")
          if x["outcome"] == "revenue_growth" and x["measure"] == "chatterji" and x["year"].isdigit()}
@@ -217,6 +244,7 @@ if __name__ == "__main__":
     wealth = momentum_wealth()
     print("final wealth", wealth.iloc[-1], "min", wealth.min(), wealth.idxmin(), "max", wealth.max(), wealth.idxmax())
     for name, c in THEMES.items():
-        for file, art in (("banner", banner(c, wealth)), ("genai", genai(c)), ("momentum", momentum(c)),
+        for file, art in (("banner", banner(c, wealth)), ("forecast", forecast(c, True)), ("forecast-phone", forecast(c, False)),
+                          ("genai", genai(c)), ("momentum", momentum(c)),
                           ("software", software(c)), ("funnel", funnel(c))):
             (OUT / f"{file}-{name}.svg").write_text(art, encoding="utf-8")
